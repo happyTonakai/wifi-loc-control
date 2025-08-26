@@ -4,6 +4,8 @@ LOGS_PATH=$HOME/Library/Logs/WiFiLocControl.log
 DEFAULT_NETWORK_LOCATION=Automatic
 CONFIG_DIR=$HOME/.wifi-loc-control
 ALIAS_CONFIG_PATH=$CONFIG_DIR/alias.conf
+WATCH_DIR="/Library/Preferences/SystemConfiguration/"
+TARGET_FILE="com.apple.wifi.message-tracer.plist"
 
 # redirecting both standard output and standard error to the same location and appending
 # it to a log file under the user's home directory ($HOME).
@@ -17,6 +19,17 @@ log() {
   current_date=$(date +"[%Y-%m-%d %H:%M:%S]")
   echo -e "$current_date $*"
 }
+
+get_latest_modified_file() {
+  # Find the newest file (or directory) in WATCH_DIR
+  find "$WATCH_DIR" -maxdepth 1 -type f -print0 | xargs -0 stat -f "%m %N" | sort -nr | head -n 1 | awk '{print $NF}' | xargs basename
+}
+latest_modified_file=$(get_latest_modified_file)
+# If the latest modified file is NOT our target, then skip the rest of the script.
+if [ "$latest_modified_file" != "$TARGET_FILE" ]; then
+  log "Skipping full execution: latest modified file ('$latest_modified_file') is not the target ('$TARGET_FILE')."
+  exit 0
+fi
 
 # Get the Wi-Fi network name (SSID)
 wifi_name="$(/usr/libexec/PlistBuddy -c 'Print :0:_items:0:spairport_airport_interfaces:0:spairport_current_network_information:_name' /dev/stdin <<< "$(system_profiler SPAirPortDataType -xml)" 2> /dev/null)"
